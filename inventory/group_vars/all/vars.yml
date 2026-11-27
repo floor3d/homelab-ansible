@@ -1,6 +1,6 @@
 # --- connection ---
 # Admin account created at install time: key-based SSH, sudo.
-ansible_user: orchestra
+ansible_user: evand
 # --- cluster-wide ---
 # Pin one k3s minor across all nodes. Required; the playbook refuses to run without it.
 # Format is the release tag, e.g. "v1.35.2+k3s1" (look up a real tag on the k3s releases page).

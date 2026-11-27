@@ -1,7 +1,3 @@
-- name: Set the hostname to the inventory name
-  ansible.builtin.hostname:
-    name: "{{ inventory_hostname }}"
-  when: base_set_hostname | bool
 - name: Install baseline packages
   ansible.builtin.package:
     name: "{{ base_packages }}"

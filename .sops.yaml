@@ -1,0 +1,3 @@
+creation_rules:
+  - path_regex: \.sops\.ya?ml$
+    age: age1ezhf4w28znf46lxzk3d2mf7027xc6q4jlxxkr0qnr8gww7a9qseqnt5jau

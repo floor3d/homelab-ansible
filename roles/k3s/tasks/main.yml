@@ -1,0 +1,12 @@
+---
+- name: Preflight checks
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Install and configure k3s
+  ansible.builtin.import_tasks: install.yml
+
+- name: Fetch the kubeconfig (first server only)
+  ansible.builtin.import_tasks: kubeconfig.yml
+  when:
+    - k3s_is_first_server | bool
+    - k3s_fetch_kubeconfig | bool

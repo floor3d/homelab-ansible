@@ -1,0 +1,18 @@
+---
+k3s_node_ip: "{{ ansible_host }}"
+
+# firewalld rules for k3s servers with Cilium in VXLAN mode.
+# [Verify against the current k3s and Cilium docs before relying on this list]
+base_firewalld_ports:
+  - 6443/tcp        # Kubernetes API
+  - 10250/tcp       # kubelet
+  - 2379-2380/tcp   # embedded etcd (servers only)
+  - 8472/udp        # VXLAN
+  - 4240/tcp        # Cilium health
+  - 4244/tcp        # Hubble
+  - 4245/tcp        # Hubble relay
+
+# Pod and service networks are trusted so pod traffic is not filtered by the host firewall.
+base_firewalld_trusted_sources:
+  - "{{ k3s_cluster_cidr }}"
+  - "{{ k3s_service_cidr }}"

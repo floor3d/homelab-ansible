@@ -1,0 +1,19 @@
+- name: Make sure Ansible's package modules work on a fresh Fedora Server
+  hosts: laptops
+  become: true
+  gather_facts: false
+  tags: [bootstrap]
+  tasks:
+    # Fedora ships DNF5; Ansible's dnf5 module needs these Python bindings on the target.
+    - name: Install the DNF5 Python bindings if they are missing
+      ansible.builtin.raw: rpm -q --quiet python3-libdnf5 || dnf -y install python3-libdnf5
+      register: bootstrap_dnf
+      changed_when: bootstrap_dnf.stdout | length > 0
+- name: Fedora baseline and laptop settings
+  hosts: laptops
+  become: true
+  roles:
+    - role: fedora_base
+      tags: [base]
+    - role: laptop
+      tags: [laptop]

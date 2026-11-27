@@ -1,0 +1,2 @@
+ansible_host: CHANGEME # this laptop's reserved LAN IP (set the DHCP reservation on the router)
+laptop_battery_device: BAT0 # see /sys/class/power_supply/ on the laptop

@@ -1,0 +1,40 @@
+---
+# kubelet will not run with swap on. Fedora enables swap-on-zram by default, and the
+# installer may also have created a swap partition or LV, so deal with both.
+
+- name: Override Fedora's zram-generator defaults (a config with no zram devices disables it)
+  ansible.builtin.copy:
+    dest: /etc/systemd/zram-generator.conf
+    content: |
+      # Managed by Ansible: no [zramN] sections, so no swap-on-zram. kubelet needs swap off.
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Comment out swap entries in /etc/fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^(?!\s*#)(\S+\s+\S+\s+swap\s.*)$'
+    replace: '# \1'
+  register: base_fstab_swap
+
+- name: Reload systemd so swap units generated from fstab go away
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: base_fstab_swap is changed
+
+- name: Check for active swap
+  ansible.builtin.command: swapon --show --noheadings
+  register: base_swap_active
+  changed_when: false
+
+- name: Turn swap off now
+  ansible.builtin.command: swapoff -a
+  when: base_swap_active.stdout | length > 0
+  changed_when: true
+
+- name: Confirm swap is off
+  ansible.builtin.command: swapon --show --noheadings
+  register: base_swap_after
+  changed_when: false
+  failed_when: base_swap_after.stdout | length > 0

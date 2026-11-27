@@ -1,0 +1,17 @@
+# --- connection ---
+# Admin account created at install time: key-based SSH, sudo.
+ansible_user: orchestra
+# --- cluster-wide ---
+# Pin one k3s minor across all nodes. Required; the playbook refuses to run without it.
+# Format is the release tag, e.g. "v1.35.2+k3s1" (look up a real tag on the k3s releases page).
+k3s_version: "v1.37.2+k3s1"
+k3s_cluster_cidr: 10.42.0.0/16 # pod CIDR; Cilium's pool must match
+k3s_service_cidr: 10.43.0.0/16
+# kube-vip address once you have picked one (goes into the API certificate). "" = not set yet.
+k3s_api_vip: "192.168.4.200"
+# Address joining servers and the fetched kubeconfig use. "" = the first server's own IP.
+# Set this to k3s_api_vip once kube-vip is actually running.
+k3s_join_address: ""
+# Servers 2 and 3 wait until Cilium is installed on the first server.
+# Flip to true (or pass -e k3s_join_servers=true) after that.
+k3s_join_servers: false

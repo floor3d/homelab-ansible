@@ -1,0 +1,26 @@
+---
+base_set_hostname: true
+
+base_packages:
+  - iptables-nft
+  - chrony
+  - curl
+  - tar
+
+# Kernel modules k3s/Cilium need, loaded now and at every boot.
+base_kernel_modules:
+  - overlay
+  - br_netfilter
+
+base_sysctls:
+  net.ipv4.ip_forward: "1"
+  net.bridge.bridge-nf-call-iptables: "1"
+  net.bridge.bridge-nf-call-ip6tables: "1"
+
+base_selinux_state: enforcing
+
+# firewalld: either keep it on and open what the cluster needs, or turn it off.
+base_firewalld_enabled: true
+base_firewalld_zone: public
+base_firewalld_ports: []             # e.g. ["6443/tcp"]
+base_firewalld_trusted_sources: []   # CIDRs added to the trusted zone

@@ -1,0 +1,13 @@
+- name: Set the hostname to the inventory name
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+  when: base_set_hostname | bool
+- name: Install baseline packages
+  ansible.builtin.package:
+    name: "{{ base_packages }}"
+    state: present
+- name: Enable and start chronyd (etcd wants sane clocks)
+  ansible.builtin.systemd:
+    name: chronyd
+    enabled: true
+    state: started

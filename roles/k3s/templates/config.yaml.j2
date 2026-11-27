@@ -1,0 +1,22 @@
+# Managed by Ansible - do not edit by hand.
+node-name: {{ inventory_hostname | to_json }}
+node-ip: {{ k3s_node_ip | to_json }}
+token: {{ k3s_token | to_json }}
+{% if k3s_is_first_server | bool %}
+cluster-init: true
+{% else %}
+server: {{ ('https://' ~ k3s_api_address ~ ':6443') | to_json }}
+{% endif %}
+{% if k3s_tls_sans | length > 0 %}
+tls-san: {{ k3s_tls_sans | to_json }}
+{% endif %}
+# Cilium is the CNI and replaces kube-proxy; ServiceLB is replaced by Cilium LB-IPAM.
+flannel-backend: "none"
+disable-network-policy: true
+disable-kube-proxy: true
+disable: {{ k3s_disable | to_json }}
+cluster-cidr: {{ k3s_cluster_cidr | to_json }}
+service-cidr: {{ k3s_service_cidr | to_json }}
+{% if k3s_etcd_args | length > 0 %}
+etcd-arg: {{ k3s_etcd_args | to_json }}
+{% endif %}

@@ -1,0 +1,12 @@
+---
+- name: Lid, suspend and hibernate
+  ansible.builtin.import_tasks: power.yml
+  tags: [laptop_power]
+
+- name: Wi-Fi power saving
+  ansible.builtin.import_tasks: wifi.yml
+  tags: [laptop_wifi]
+
+- name: Battery charge limit
+  ansible.builtin.import_tasks: battery.yml
+  tags: [laptop_battery]

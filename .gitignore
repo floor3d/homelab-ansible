@@ -1,0 +1,3 @@
+# kubeconfig fetched from the first server (contains cluster credentials)
+.generated/
+*.retry

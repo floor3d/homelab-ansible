@@ -1,0 +1,7 @@
+---
+# Install with: ansible-galaxy collection install -r requirements.yml
+# Add version pins once you have a combination that works for you.
+collections:
+  - name: ansible.posix       # firewalld, sysctl, selinux
+  - name: community.general   # modprobe
+  - name: community.sops      # encrypted group_vars via the sops vars plugin

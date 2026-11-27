@@ -1,0 +1,18 @@
+---
+- name: Install laptop helper packages
+  ansible.builtin.package:
+    name: "{{ laptop_packages }}"
+    state: present
+
+- name: Turn off Wi-Fi power saving in NetworkManager
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/conf.d/90-wifi-powersave-off.conf
+    content: |
+      # Managed by Ansible. 2 = disable Wi-Fi power saving (avoids latency spikes).
+      [connection]
+      wifi.powersave = 2
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload NetworkManager
+  when: laptop_disable_wifi_powersave | bool

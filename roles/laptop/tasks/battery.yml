@@ -1,0 +1,38 @@
+---
+- name: Check whether this laptop exposes a charge limit
+  ansible.builtin.stat:
+    path: "/sys/class/power_supply/{{ laptop_battery_device }}/charge_control_end_threshold"
+  register: laptop_charge_knob
+  when: laptop_battery_charge_limit | int > 0
+
+- name: Install the charge-limit unit
+  ansible.builtin.template:
+    src: battery-charge-limit.service.j2
+    dest: /etc/systemd/system/battery-charge-limit.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: laptop_battery_unit
+  when:
+    - laptop_battery_charge_limit | int > 0
+    - laptop_charge_knob.stat.exists
+
+- name: Enable the charge-limit unit and apply it now
+  ansible.builtin.systemd:
+    name: battery-charge-limit.service
+    enabled: true
+    state: "{{ 'restarted' if laptop_battery_unit is changed else 'started' }}"
+    daemon_reload: true
+  when:
+    - laptop_battery_charge_limit | int > 0
+    - laptop_charge_knob.stat.exists
+
+- name: Say so when this laptop has no charge-limit knob
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} has no charge_control_end_threshold for
+      {{ laptop_battery_device }}, so the battery cap was not applied. Check the device
+      name under /sys/class/power_supply/, or set laptop_battery_charge_limit: 0 for this host.
+  when:
+    - laptop_battery_charge_limit | int > 0
+    - not laptop_charge_knob.stat.exists

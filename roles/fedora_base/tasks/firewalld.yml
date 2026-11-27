@@ -1,0 +1,34 @@
+- name: Enable and start firewalld
+  ansible.builtin.systemd:
+    name: firewalld
+    enabled: true
+    state: started
+  when: base_firewalld_enabled | bool
+- name: Open node-to-node ports
+  ansible.posix.firewalld:
+    zone: "{{ base_firewalld_zone }}"
+    port: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ base_firewalld_ports }}"
+  when: base_firewalld_enabled | bool
+- name: Trust the pod and service CIDRs
+  ansible.posix.firewalld:
+    zone: trusted
+    source: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ base_firewalld_trusted_sources }}"
+  when: base_firewalld_enabled | bool
+- name: Stop and disable firewalld (deliberate choice)
+  ansible.builtin.systemd:
+    name: firewalld
+    enabled: false
+    state: stopped
+  register: base_firewalld_off
+  failed_when:
+    - base_firewalld_off is failed
+    - "'Could not find' not in (base_firewalld_off.msg | default(''))"
+  when: not (base_firewalld_enabled | bool)

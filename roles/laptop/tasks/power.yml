@@ -1,0 +1,35 @@
+---
+- name: Create the logind drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ignore lid close and the suspend/hibernate keys
+  ansible.builtin.copy:
+    dest: /etc/systemd/logind.conf.d/50-homelab.conf
+    content: |
+      # Managed by Ansible: these laptops are servers.
+      [Login]
+      HandleLidSwitch=ignore
+      HandleLidSwitchExternalPower=ignore
+      HandleLidSwitchDocked=ignore
+      HandleSuspendKey=ignore
+      HandleHibernateKey=ignore
+      IdleAction=ignore
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart logind
+
+- name: Mask the sleep targets so nothing can suspend the machine
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    masked: true
+  loop:
+    - sleep.target
+    - suspend.target
+    - hibernate.target
+    - hybrid-sleep.target

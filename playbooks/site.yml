@@ -1,0 +1,4 @@
+# Everything in order. Note that k3s.yml stops short of joining servers 2 and 3
+# until k3s_join_servers is true (see the README for the Cilium step in between).
+- ansible.builtin.import_playbook: laptops.yml
+- ansible.builtin.import_playbook: k3s.yml

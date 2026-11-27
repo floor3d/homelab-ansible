@@ -1,0 +1,23 @@
+---
+k3s_install_script_url: https://get.k3s.io
+k3s_install_script_path: /root/k3s-install.sh
+
+# k3s packaged components to turn off. ServiceLB is replaced by Cilium LB-IPAM.
+# Add traefik here once you have decided on an ingress.
+k3s_disable:
+  - servicelb
+
+# Extra names/IPs for the API certificate, on top of k3s_api_vip.
+k3s_tls_san_extra: []
+
+# etcd tuning for Wi-Fi, e.g. ["heartbeat-interval=500", "election-timeout=5000"].
+# [Verify exact flags and values against the k3s and etcd docs before using]
+k3s_etcd_args: []
+
+# Skip the k3s-selinux RPM the install script normally pulls in. Only for the case where
+# Rancher's repo does not support this Fedora release yet and you accept the SELinux gap.
+k3s_skip_selinux_rpm: false
+
+# Copy the kubeconfig from the first server to the control machine.
+k3s_fetch_kubeconfig: true
+k3s_kubeconfig_dest: "{{ playbook_dir | dirname }}/.generated/kubeconfig.yaml"

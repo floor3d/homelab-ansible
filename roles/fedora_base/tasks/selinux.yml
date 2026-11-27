@@ -1,0 +1,11 @@
+---
+- name: Keep SELinux enforcing with the targeted policy
+  ansible.posix.selinux:
+    policy: targeted
+    state: "{{ base_selinux_state }}"
+  register: base_selinux
+
+- name: Say so when the SELinux change needs a reboot
+  ansible.builtin.debug:
+    msg: "SELinux config changed on {{ inventory_hostname }} and needs a reboot to take effect."
+  when: base_selinux.reboot_required | default(false)

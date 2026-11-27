@@ -1,0 +1,7 @@
+laptop_packages:
+  - iw # handy for checking Wi-Fi power save: iw dev <iface> get power_save
+laptop_disable_wifi_powersave: true
+# Stop charging at this percentage to save the battery. 0 = leave it alone.
+# Only works on laptops that expose charge_control_end_threshold in sysfs.
+laptop_battery_charge_limit: 80
+laptop_battery_device: BAT0

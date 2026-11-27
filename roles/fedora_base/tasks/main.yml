@@ -1,0 +1,20 @@
+---
+- name: Hostname, packages, time sync
+  ansible.builtin.import_tasks: system.yml
+  tags: [base_system]
+
+- name: Kernel modules and sysctls
+  ansible.builtin.import_tasks: kernel.yml
+  tags: [base_kernel]
+
+- name: Swap off
+  ansible.builtin.import_tasks: swap.yml
+  tags: [base_swap]
+
+- name: SELinux
+  ansible.builtin.import_tasks: selinux.yml
+  tags: [base_selinux]
+
+- name: firewalld
+  ansible.builtin.import_tasks: firewalld.yml
+  tags: [base_firewalld]

@@ -1,0 +1,20 @@
+# Set to false if you would rather install Cilium by hand.
+cilium_install: true
+# The chart version shown in Cilium's current stable docs when this was written. Bump it on purpose.
+cilium_version: "1.20.5"
+cilium_chart_repo: https://helm.cilium.io/
+cilium_release: cilium
+cilium_namespace: kube-system
+# The address Cilium agents use to reach the Kubernetes API (needed because there is no
+# kube-proxy). It is the first server's IP until kube-vip exists; set k3s_join_address to the
+# VIP then, and run a helm upgrade, because this role only installs.
+cilium_k8s_service_host: >-
+  {{ k3s_join_address
+
+     if (k3s_join_address | default('')) | length > 0
+     else hostvars[groups['k3s_servers'][0]]['k3s_node_ip'] }}
+cilium_k8s_service_port: 6443
+# Where the k3s role put the kubeconfig on the control machine, and where the values file goes.
+cilium_kubeconfig: "{{ k3s_kubeconfig_dest | default(playbook_dir | dirname ~ '/.generated/kubeconfig.yaml') }}"
+cilium_values_dest: "{{ playbook_dir | dirname }}/.generated/cilium-values.yaml"
+cilium_k3s_binary: /usr/local/bin/k3s

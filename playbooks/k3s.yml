@@ -1,20 +1,22 @@
-# Staged to match the build order: first server, then Cilium (by hand or later by a role),
-# then the remaining servers one at a time.
+# First server, then Cilium on it, then the remaining servers one at a time.
+# Re-running is safe: k3s and Cilium are only installed when absent.
 - name: k3s first server (cluster-init)
   hosts: k3s_servers[0]
   become: true
   roles:
     - role: k3s
       tags: [k3s, k3s_first]
+- name: Cilium on the first server
+  hosts: k3s_servers[0]
+  become: true
+  roles:
+    - role: cilium
+      when: cilium_install | default(true) | bool
+      tags: [cilium]
 - name: k3s remaining servers (join, one at a time)
   hosts: k3s_servers[1:]
   become: true
   serial: 1
-  pre_tasks:
-    - name: Stop here until Cilium is installed on the first server
-      ansible.builtin.meta: end_play
-      when: not (k3s_join_servers | bool)
-      tags: [always]
   roles:
     - role: k3s
       tags: [k3s, k3s_join]

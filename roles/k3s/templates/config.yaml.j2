@@ -14,6 +14,9 @@ tls-san: {{ k3s_tls_sans | to_json }}
 flannel-backend: "none"
 disable-network-policy: true
 disable-kube-proxy: true
+{% if k3s_selinux | bool %}
+selinux: true
+{% endif %}
 disable: {{ k3s_disable | to_json }}
 cluster-cidr: {{ k3s_cluster_cidr | to_json }}
 service-cidr: {{ k3s_service_cidr | to_json }}

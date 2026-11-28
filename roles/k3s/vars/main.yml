@@ -1,18 +1,21 @@
----
 # Derived values. Not meant to be overridden from the inventory.
 k3s_binary_path: /usr/local/bin/k3s
 # The install script writes this last, so its presence means "install finished".
 k3s_unit_path: /etc/systemd/system/k3s.service
-
 k3s_first_server: "{{ groups['k3s_servers'][0] }}"
 k3s_is_first_server: "{{ inventory_hostname == k3s_first_server }}"
-
 # Where joining servers and the fetched kubeconfig point: k3s_join_address if set,
 # otherwise the first server's own IP.
 k3s_api_address: >-
   {{ k3s_join_address
+
      if (k3s_join_address | default('')) | length > 0
      else hostvars[k3s_first_server]['k3s_node_ip'] }}
-
 k3s_tls_sans: >-
   {{ ([k3s_api_vip] if (k3s_api_vip | default('')) | length > 0 else []) + k3s_tls_san_extra }}
+# containerd only uses SELinux when k3s is started with it, so turn it on whenever the host
+# is enforcing and we are not deliberately skipping the k3s-selinux policy.
+k3s_selinux: >-
+  {{ (ansible_facts.selinux.status | default('disabled')) == 'enabled'
+
+     and not (k3s_skip_selinux_rpm | bool) }}

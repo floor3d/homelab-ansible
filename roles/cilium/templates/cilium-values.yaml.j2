@@ -1,0 +1,8 @@
+# Managed by Ansible. Used for the first install only; later changes go through
+# `helm upgrade` or Argo CD.
+kubeProxyReplacement: true
+k8sServiceHost: {{ cilium_k8s_service_host | to_json }}
+k8sServicePort: {{ cilium_k8s_service_port }}
+ipam:
+  operator:
+    clusterPoolIPv4PodCIDRList: [{{ k3s_cluster_cidr | to_json }}]

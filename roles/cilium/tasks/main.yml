@@ -1,0 +1,86 @@
+# Runs in the first server's play. Helm runs on the control machine (delegate_to: localhost)
+# against the kubeconfig the k3s role fetched. The waits run on the server itself.
+# Like the k3s role, this installs only when absent: later changes (version, Hubble, L2
+# announcements, the VIP) go through helm upgrade or Argo CD, not through this role.
+- name: Check helm is installed on the control machine
+  ansible.builtin.command: helm version --short
+  delegate_to: localhost
+  become: false
+  register: cilium_helm
+  changed_when: false
+  failed_when: false
+- name: Check the kubeconfig from the k3s role exists
+  ansible.builtin.stat:
+    path: "{{ cilium_kubeconfig }}"
+  delegate_to: localhost
+  become: false
+  register: cilium_kubeconfig_stat
+- name: Stop early when the control machine is not ready
+  ansible.builtin.assert:
+    that:
+      - cilium_helm.rc == 0
+      - cilium_kubeconfig_stat.stat.exists
+    fail_msg: >-
+      Install helm on the machine running Ansible, and keep k3s_fetch_kubeconfig: true so that {{ cilium_kubeconfig }} exists.
+    quiet: true
+- name: Look for an existing Cilium release
+  ansible.builtin.command:
+    argv:
+      - helm
+      - list
+      - --kubeconfig
+      - "{{ cilium_kubeconfig }}"
+      - --namespace
+      - "{{ cilium_namespace }}"
+      - --filter
+      - "^{{ cilium_release }}$"
+      - --output
+      - json
+  delegate_to: localhost
+  become: false
+  register: cilium_existing
+  changed_when: false
+- name: Install Cilium (only when there is no release yet)
+  when: (cilium_existing.stdout | from_json) | length == 0
+  delegate_to: localhost
+  become: false
+  block:
+    - name: Write the Helm values file
+      ansible.builtin.template:
+        src: cilium-values.yaml.j2
+        dest: "{{ cilium_values_dest }}"
+        mode: "0600"
+    - name: Add the Cilium Helm repo
+      ansible.builtin.command:
+        argv:
+          - helm
+          - repo
+          - add
+          - --force-update
+          - cilium
+          - "{{ cilium_chart_repo }}"
+      changed_when: false
+    - name: Install the Cilium chart
+      ansible.builtin.command:
+        argv:
+          - helm
+          - install
+          - "{{ cilium_release }}"
+          - cilium/cilium
+          - --version
+          - "{{ cilium_version }}"
+          - --namespace
+          - "{{ cilium_namespace }}"
+          - --kubeconfig
+          - "{{ cilium_kubeconfig }}"
+          - --values
+          - "{{ cilium_values_dest }}"
+# Not helm's own --wait: with one node, a second operator replica could keep it waiting.
+- name: Wait for the Cilium agent to roll out on this node
+  ansible.builtin.command: >-
+    {{ cilium_k3s_binary }} kubectl --namespace {{ cilium_namespace }} rollout status daemonset/cilium --timeout=10m
+  changed_when: false
+- name: Wait for this node to become Ready
+  ansible.builtin.command: >-
+    {{ cilium_k3s_binary }} kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=5m
+  changed_when: false

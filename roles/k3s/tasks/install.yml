@@ -13,7 +13,7 @@
   ansible.builtin.wait_for:
     host: "{{ k3s_api_address }}"
     port: 6443
-    timeout: 60
+    timeout: 180
   when: not (k3s_is_first_server | bool)
 # The config goes down before the first start so k3s comes up with the right settings.
 - name: Write /etc/rancher/k3s/config.yaml
@@ -72,19 +72,55 @@
   when:
     - k3s_config is changed
     - k3s_unit.stat.exists
-# Nodes stay NotReady until Cilium is installed, so wait for the API and for this node
-# to register, not for Ready.
-- name: Wait for the API server to answer
-  ansible.builtin.command: "{{ k3s_binary_path }} kubectl get --raw=/readyz"
-  register: k3s_ready
-  until: k3s_ready.rc == 0
-  retries: 30
-  delay: 5
-  changed_when: false
-- name: Wait for this node to register with the cluster
-  ansible.builtin.command: "{{ k3s_binary_path }} kubectl get node {{ inventory_hostname }} -o name"
-  register: k3s_node_registered
-  until: k3s_node_registered.rc == 0
-  retries: 24
-  delay: 5
-  changed_when: false
+# The first server stays NotReady until Cilium is installed, so it only waits for the API and
+# for itself to register. A joining server is different: joining makes etcd a 2-member (then
+# 3-member) cluster, and a member that never comes up leaves no quorum, which takes the working
+# server down too. So a joiner must also reach Ready before the run moves on.
+- name: Wait for k3s to be healthy on this node
+  block:
+    - name: Wait for the API server to answer
+      ansible.builtin.command: "{{ k3s_binary_path }} kubectl get --raw=/readyz"
+      register: k3s_ready
+      until: k3s_ready.rc == 0
+      retries: 30
+      delay: 5
+      changed_when: false
+    - name: Wait for this node to register with the cluster
+      ansible.builtin.command: "{{ k3s_binary_path }} kubectl get node {{ inventory_hostname }} -o name"
+      register: k3s_node_registered
+      until: k3s_node_registered.rc == 0
+      retries: 24
+      delay: 5
+      changed_when: false
+    - name: Wait for this node to become Ready (joining servers)
+      ansible.builtin.command: >-
+        {{ k3s_binary_path }} kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=2m
+      register: k3s_node_ready
+      until: k3s_node_ready.rc == 0
+      retries: 5
+      delay: 10
+      changed_when: false
+      when:
+        - not (k3s_is_first_server | bool)
+        - k3s_join_wait_ready | bool
+  rescue:
+    - name: Collect diagnostics from this node
+      ansible.builtin.shell: |
+        echo "== systemctl status k3s =="
+        systemctl status k3s --no-pager | head -20
+        echo "== journalctl -u k3s (last 60 lines) =="
+        journalctl -u k3s -n 60 --no-pager
+        echo "== listening on 2379, 2380, 6443 =="
+        ss -ltn | grep -E ':(2379|2380|6443)\b' || echo "nothing listening"
+        echo "== nodes =="
+        {{ k3s_binary_path }} kubectl get nodes -o wide 2>&1
+      register: k3s_diag
+      changed_when: false
+      failed_when: false
+    - name: Show the diagnostics
+      ansible.builtin.debug:
+        var: k3s_diag.stdout_lines
+    - name: Stop before anything else joins
+      ansible.builtin.fail:
+        msg: >-
+          k3s is not healthy on {{ inventory_hostname }}. The output above is from that node. Fix it (or reset it) before re-running; the remaining servers were not touched.

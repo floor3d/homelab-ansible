@@ -16,6 +16,22 @@
   ansible.builtin.debug:
     msg: "Swap is on for {{ inventory_hostname }}. Run playbooks/laptops.yml first."
   when: k3s_swap.stdout | length > 0
+# This role installs k3s as a server. A node that was set up as an agent (for example with the
+# K3S_URL one-liner) has its own k3s-agent service and data in the same /var/lib/rancher/k3s,
+# and mixing the two gives a node with certificates that do not match the cluster's.
+- name: Look for a leftover k3s agent install
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /etc/systemd/system/k3s-agent.service
+    - /usr/local/bin/k3s-agent-uninstall.sh
+  register: k3s_agent_leftovers
+- name: Refuse to continue on a node that was set up as a k3s agent
+  ansible.builtin.assert:
+    that: k3s_agent_leftovers.results | selectattr('stat.exists') | list | length == 0
+    fail_msg: >-
+      {{ inventory_hostname }} has a k3s agent install (k3s-agent.service or k3s-agent-uninstall.sh). Run /usr/local/bin/k3s-agent-uninstall.sh, reboot, check that nothing named k3s* is left in /usr/local/bin and /etc/systemd/system, and run this again.
+    quiet: true
 # A joining server that already holds cluster data must have been part of THIS cluster.
 # If the first server was reset or reinstalled, its CA changed, and a joiner that still has the
 # old certificates is rejected by etcd ("certificate signed by unknown authority") and wedges.
@@ -43,3 +59,52 @@
       {{ inventory_hostname }} has k3s data from a different cluster than {{ k3s_first_server }} (the etcd peer CAs differ), so etcd would reject it. Wipe it with /usr/local/bin/k3s-uninstall.sh, reboot, and run this playbook again.
     quiet: true
   when: not (k3s_is_first_server | bool)
+# Joining adds an etcd member. A 2-member etcd needs both members for quorum, so adding a server
+# to a cluster that is already unhealthy, or that has a dead member, can take the whole control
+# plane down. Only nodes that are not in the cluster yet are gated: re-running on existing
+# members must stay possible so a sick cluster can still be repaired.
+- name: Check whether this node is already in the cluster
+  ansible.builtin.command: "{{ k3s_binary_path }} kubectl get node {{ inventory_hostname }} -o name"
+  delegate_to: "{{ k3s_first_server }}"
+  register: k3s_already_member
+  changed_when: false
+  failed_when: false
+  when: not (k3s_is_first_server | bool)
+- name: Check the cluster is healthy before adding this server
+  when:
+    - not (k3s_is_first_server | bool)
+    - k3s_already_member.rc != 0
+  delegate_to: "{{ k3s_first_server }}"
+  block:
+    - name: Ask the API server (which includes etcd) if it is ready
+      ansible.builtin.command: "{{ k3s_binary_path }} kubectl get --raw=/readyz"
+      register: k3s_gate_ready
+      changed_when: false
+      failed_when: false
+    - name: List nodes that are not Ready
+      ansible.builtin.shell: |
+        set -o pipefail
+        {{ k3s_binary_path }} kubectl get nodes --no-headers | awk '$2 != "Ready" {print $1 " is " $2}'
+      args:
+        executable: /bin/bash
+      register: k3s_gate_nodes
+      changed_when: false
+      failed_when: false
+      when: k3s_join_wait_ready | bool
+    - name: Refuse to add a server to an unhealthy cluster
+      ansible.builtin.assert:
+        that:
+          - k3s_gate_ready.rc == 0
+          - (k3s_gate_nodes.rc | default(0)) == 0
+          - (k3s_gate_nodes.stdout | default('')) | length == 0
+        fail_msg: >-
+          Not adding {{ inventory_hostname }}: the cluster is not healthy. API ready check: {{ 'ok' if k3s_gate_ready.rc == 0 else 'failing' }}. Nodes not Ready: {{ (k3s_gate_nodes.stdout_lines | default([])) | join(', ') or 'none' }}. Fix or remove those first (adding an etcd member to a cluster that already lacks quorum margin can take it down), then run this again.
+        quiet: true
+- name: Warn when the server count is even
+  ansible.builtin.debug:
+    msg: >-
+      The inventory has {{ groups['k3s_servers'] | length }} k3s servers, an even number. etcd then tolerates no more failures than with one fewer, and the extra member can only hurt on Wi-Fi. Prefer an odd count.
+  when:
+    - not (k3s_is_first_server | bool)
+    - k3s_already_member.rc != 0
+    - groups['k3s_servers'] | length is even
